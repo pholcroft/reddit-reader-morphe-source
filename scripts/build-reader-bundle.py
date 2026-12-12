@@ -11,7 +11,9 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_HASH = "36f397dcc3df2803ecfc3004e50cf5dce3d52fae96bc85db3dbcac92febf1bc9"
+BASE_VERSION = "2.6.0-dev.11"
+BASE_HASH = "266da7ffda715122d6a57c21e473914dc403b026bf1cc6850b02082a12212302"
+READER_VERSION = "0.2.0"
 PATCH_SOURCE = ROOT / "patches/src/main/kotlin/net/holcroft/morphe/reddit/reader"
 PATCH_INDEX = "META-INF/morphe/patch-classes"
 MANIFEST = "META-INF/MANIFEST.MF"
@@ -23,7 +25,7 @@ def run(*arguments):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", type=Path, required=True, help="Official Morphe 2.6.0-dev.10 MPP")
+    parser.add_argument("--base", type=Path, required=True, help=f"Official Morphe {BASE_VERSION} MPP")
     parser.add_argument("--cli", type=Path, required=True, help="Morphe Desktop 2.7.0 JAR")
     parser.add_argument("--java-home", type=Path, required=True, help="JDK 21 directory")
     parser.add_argument("--compiler-lib", type=Path, required=True, help="Gradle 9.8.2 lib directory")
@@ -35,8 +37,9 @@ def main():
     args.cli = args.cli.resolve()
     if args.out.resolve() in (args.base, args.cli):
         parser.error("Choose an output path separate from the original bundle and CLI.")
-    if hashlib.sha256(args.base.read_bytes()).hexdigest() != BASE_HASH:
-        parser.error("The base must match the official Morphe 2.6.0-dev.10 bundle.")
+    base_bytes = args.base.read_bytes()
+    if hashlib.sha256(base_bytes).hexdigest() != BASE_HASH:
+        parser.error(f"The base must match the official Morphe {BASE_VERSION} bundle.")
 
     executable = ".exe" if os.name == "nt" else ""
     java = args.java_home / "bin" / f"java{executable}"
@@ -48,7 +51,7 @@ def main():
         work = Path(temp)
         # Give both JVM and DEX loaders the custom entry points and their upstream dependencies.
         compile_base = work / "upstream.jar"
-        compile_base.write_bytes(args.base.read_bytes())
+        compile_base.write_bytes(base_bytes)
         classes = work / "classes"
         run(
             java, "-cp", args.compiler_lib / "*", "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
@@ -78,13 +81,23 @@ def main():
         manifest = upstream.read(MANIFEST).decode().replace(
             "Name: Morphe Patches", "Name: Reddit Reader for Morphe",
         ).replace(
-            "Description: Patches for Morphe", "Description: A compact reading experience for the Reddit app",
+            "Description: Patches for Morphe", "Description: Reddit Reader and official Morphe Reddit patches",
         ).replace(
-            "Version: 2.6.0-dev.10", "Version: 0.1.0",
+            f"Version: {BASE_VERSION}", f"Version: {READER_VERSION}",
+        ).replace(
+            "Source: git@github.com:MorpheApp/morphe-patches.git",
+            "Source: https://github.com/pholcroft/reddit-reader-morphe-source",
         )
+        # Register both sets of entry points from one bundle. They share the same
+        # patch objects, so the patcher executes their common dependencies once.
+        version, class_version, *definitions = upstream.read(PATCH_INDEX).decode().splitlines()
+        reddit_definitions = [item for item in definitions if item.startswith("app.morphe.patches.reddit.")]
+        if not reddit_definitions:
+            raise ValueError("The pinned bundle contains no Reddit patch classes.")
         index = "\n".join((
-            "version=1",
-            "max-class-file-version=61",
+            version,
+            class_version,
+            *reddit_definitions,
             "net.holcroft.morphe.reddit.reader.RedditReaderPatchKt",
             "",
         )).encode()

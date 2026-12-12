@@ -31,6 +31,7 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 private const val SETTINGS = "Lapp/morphe/extension/reddit/settings/Settings;"
 private const val BOOLEAN_SETTING = "Lapp/morphe/extension/shared/settings/BooleanSetting;"
 private const val BOOLEAN = "Ljava/lang/Boolean;"
+private val readerVersions = setOf("2026.40.0", "2026.49.0")
 
 private val readerDefaults = setOf(
     "morphe_colorize_comment_indent_lines",
@@ -58,7 +59,7 @@ val redditReaderPatch = patch(
         "You can change the individual defaults in Morphe settings."
 ) {
     compatibleWith(COMPATIBILITY_REDDIT.excluding(
-        *COMPATIBILITY_REDDIT.targets.mapNotNull { it.version }.filter { it != "2026.49.0" }.toTypedArray(),
+        *COMPATIBILITY_REDDIT.targets.mapNotNull { it.version }.filterNot(readerVersions::contains).toTypedArray(),
     ))
 
     dependsOn(

@@ -13,7 +13,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 private const val LISTING_VIEW_MODE = "Lcom/reddit/listing/common/ListingViewMode;"
 
-// Reddit 2026.49.0: listing/repository/a.f() reads the native global view preference.
+// The global preference getter is listing/repository/a.g() on 2026.40.0 and a.f() on 2026.49.0.
 // The CARD string is used only as the fallback when the setting is absent.
 private object DefaultViewModeFingerprint : Fingerprint(
     definingClass = "Lcom/reddit/listing/repository/",
