@@ -80,6 +80,21 @@ final class ReaderView extends LinearLayout {
         currentId = row.id;
         guideDepth = row.comment ? CommentGuides.depth(row.depth) : 0;
         removeAllViews();
+        if (row.sortEvents != null) {
+            HomeSort strip = new HomeSort(getContext(), row, dark);
+            addView(strip, FILL, dp(HomeSort.HEIGHT));
+            TextView emptyAction = strip.emptyHomeAction(row.feedState);
+            if (emptyAction != null) addView(emptyAction, FILL, dp(48));
+            // Popular's toolbar offset omits the system status bar on standalone screens.
+            if (row.feedKind == 2) strip.post(() -> {
+                android.view.WindowInsets insets = strip.getRootWindowInsets();
+                if (insets == null || strip.getParent() != this) return;
+                LayoutParams params = (LayoutParams) strip.getLayoutParams();
+                params.topMargin = insets.getSystemWindowInsetTop();
+                strip.setLayoutParams(params);
+            });
+            return;
+        }
         if (row.search != null) {
             setBackgroundColor(Color.TRANSPARENT);
             LinearLayout bar = group(HORIZONTAL);
@@ -158,7 +173,13 @@ final class ReaderView extends LinearLayout {
         click(community,r.communityClick);
         meta.addView(community);
         info.addView(text(age(r.time) + (r.author.isEmpty() ? "" : " by " + r.author.replaceFirst("^u/","")),12,secondary));
-        if (!r.header) click(info,() -> toggle(r));
+        if (!r.header) {
+            click(info, r.open);
+            info.setOnLongClickListener(view -> {
+                toggle(r);
+                return true;
+            });
+        }
         if (!r.thumbnail.isEmpty()) {
             ImageView image = new ImageView(getContext());
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);

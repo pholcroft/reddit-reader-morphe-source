@@ -22,7 +22,9 @@ def main():
     require("RIF views" in result["appliedPatches"], "RIF views was not selected")
     patch = "net.holcroft.morphe.reddit.reader.RifViewsPatchKt"
     markers = [b"Lnet/holcroft/reader/" + name + b";"
-               for name in (b"Reader", b"ReaderView", b"Reddit", b"Row", b"CommentGuides")]
+               for name in (b"Reader", b"ReaderView", b"Reddit", b"Row", b"CommentGuides", b"HomeSort")]
+    markers += [b"sortBar", b"homeSort", b"feedInset", b"useBestPreload", b"setOnLongClickListener"]
+    markers += [b"popularSort", b"popularRange", b"OnExternalSortChange", b"SavedPagerScreen"]
     markers += [b"RIF feed", b"RIF comments", b"rememberHeader", b"titleIncluded",
                 b"feedEnabled", b"reader_views", b"guidePosition", b"guideInset",
                 b"guideDepth", b"guideBase", b"guideColor", b"guideAlpha", b"commentMargin"]

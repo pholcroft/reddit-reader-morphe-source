@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-12-13T14:08:24",
-  "description": "Adds an optional fix for hidden comment ads on Reddit 2026.40.0. Includes RIF views, Reddit Reader and Morphe Reddit patches from 2.6.0-dev.11.",
-  "download_url": "https://github.com/pholcroft/reddit-reader-morphe-source/releases/download/v0.3.0-dev.3/reddit-reader-0.3.0-dev.3.mpp",
-  "version": "0.3.0-dev.3"
+  "created_at": "2026-12-13T16:32:28",
+  "description": "Adds title gestures and RIF feed sorting for Reddit 2026.40.0. Includes the hidden comment ad fix, Reddit Reader and Morphe patches from 2.6.0-dev.11.",
+  "download_url": "https://github.com/pholcroft/reddit-reader-morphe-source/releases/download/v0.3.0-dev.4/reddit-reader-0.3.0-dev.4.mpp",
+  "version": "0.3.0-dev.4"
 }

@@ -1,6 +1,20 @@
 # RIF views preview
 
-The 0.3.0-dev.2 prerelease targets Reddit 2026.40.0 (2640091). See the [setup instructions](README.md#add-to-morphe-manager) for the two independent Morphe switches. Both default to off. The published 0.2.0 bundle lacks these views.
+The 0.3.0-dev.4 prerelease targets Reddit 2026.40.0 (2640091). See the [setup instructions](README.md#add-to-morphe-manager) for the two independent Morphe switches. Both default to off.
+
+## Feed controls
+
+The title invokes the same discussion callback as the count. Holding the title toggles the inline action row and consumes the gesture. The thumbnail and subreddit retain their own callbacks.
+
+[HomeSort.java](extensions/src/main/java/net/holcroft/reader/HomeSort.java) builds the scrolling tabs. The six Top and Controversial periods follow RiF's `thread_sort_top_subtypes`. Reddit performs the sorting and pagination.
+
+| Feed | Selection and refresh |
+| --- | --- |
+| Home | A session selection supplies the sort to the foreground query builder and response mapper. Skip the Best preload while a different sort is selected. Best restores the original arguments. |
+| Popular | A separate session selection supplies the sort and range to Reddit's Popular query. |
+| Community | Send Reddit's external sort event and read back the selection from the loaded feed. Reddit manages the community's sort preferences. |
+
+Home and Popular use Reddit's sort-change refresh. The session choices reset when the app process exits or the feed switch is turned off. Saved opens Reddit's own Saved screen. If a ranked Home feed is empty, the user can open Popular with that ranking or choose Best to return to the normal Home list.
 
 ## Visual reference
 
@@ -28,7 +42,32 @@ Reddit still handles rich comments. While RIF comments is on, the patch adjusts 
 - [Reader.java](extensions/src/main/java/net/holcroft/reader/Reader.java) connects Compose to Android views. [Reddit.java](extensions/src/main/java/net/holcroft/reader/Reddit.java) adapts host state and callbacks to [Row.java](extensions/src/main/java/net/holcroft/reader/Row.java). [ReaderView.java](extensions/src/main/java/net/holcroft/reader/ReaderView.java) builds the rows and action strips. Reddit owns the list, pagination, Glide image loading, viewer, navigation, event handling and reply editor.
 - The class names, fields and Compose signatures are build-specific. Recheck the adapters and method fingerprints before adding another Reddit version. The earlier Reader patch retains its own compatibility list.
 
-## Verification on 13 December 2026
+## Feed verification for dev.4 on 13 December 2026
+
+Rebuild from the original Reddit 2026.40.0 (2640091) split bundle, using JDK 21 and Android build-tools 36. From the local build directory, use the following checks.
+
+```powershell
+java -Xmx4g -jar morphe-desktop-2.7.0-all.jar patch reddit-2026.40.0-2640091-arm64.apkm --patches reddit-reader-0.3.0-dev.4.mpp --enable "RIF views" --out feed/fourth.apk --result-file feed/fourth.json
+python ../reddit-reader-source/scripts/verify-views.py reddit-reader-0.3.0-dev.4.mpp feed/fourth.json
+java -cp morphe-desktop-2.7.0-all.jar ../reddit-reader-source/scripts/VerifyHomeFeed.java feed/fourth.apk
+java -cp morphe-desktop-2.7.0-all.jar ../reddit-reader-source/scripts/VerifyCommentGuides.java feed/fourth.apk
+java -cp morphe-desktop-2.7.0-all.jar ../reddit-reader-source/scripts/VerifyCommentAds.java feed/fourth.apk
+apksigner verify --verbose feed/fourth.apk
+zipalign -c -P 16 4 feed/fourth.apk
+```
+
+Desktop applied 93 patches. Both loaders, APK markers, feed hooks, comment ad and line hooks, APK v2 signature and alignment passed.
+
+| Local test file | SHA-256 |
+| --- | --- |
+| reddit-reader-0.3.0-dev.4.mpp | `3A72DD838C21088E9C1D2E44C858E8C533833F108A511EB948660B5BF5B76A44` |
+| feed/fourth.apk | `8F71E7B5A2D0018E1C9A1DFDB1DF1A7CD70D25AD5EE8570589682A65036F2222` |
+
+Tested with a guest account on an Android 15 emulator at 420 dpi. Holding a Home title revealed the inline actions. Tapping the title opened the discussion with comments visible. Tapping a thumbnail opened the post gallery. Saved showed the native Posts and Comments tabs and guest empty state.
+
+Guest Home returned no posts for Top → All time. The link opened Popular with the same sort and posts from previous years. Hot and New returned different recent posts there. Returning to Home and choosing Best restored the list. On r/AskReddit, Top → Today returned posts under 24 hours old. Signed-in Home rankings and populated Saved lists remain unverified.
+
+## Comment line verification for dev.2 on 13 December 2026
 
 Built using [build-reader-bundle.py](scripts/build-reader-bundle.py) with the pinned upstream 2.6.0-dev.11 bundle and the tools listed in the README. The build includes the patch classes for both loaders and the D8-compiled `extensions/reader.mpe`. From the local build directory, with JDK 21 and Android build-tools 36 on PATH, the Desktop test used the following commands.
 

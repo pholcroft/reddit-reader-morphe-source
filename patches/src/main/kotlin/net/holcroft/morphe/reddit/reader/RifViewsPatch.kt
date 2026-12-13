@@ -11,6 +11,7 @@ import app.morphe.patches.reddit.misc.settings.settingsPatch
 import app.morphe.patches.reddit.shared.Constants.COMPATIBILITY_REDDIT
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -100,6 +101,102 @@ val rifViewsPatch = patch(
                 move-result-object t0
                 check-cast t0, Ljax;
                 move-object/16 p0, t0
+            """)
+        }
+
+        // Feed Surface siblings share the feed's event sink, state and top inset.
+        for ((kind, owner, start) in listOf(
+            Triple(0, "Lcom/reddit/feeds/home/impl/ui/a;", 6),
+            Triple(1, "Lcom/reddit/screens/listing/compose/c;", 7),
+            Triple(2, "Lcom/reddit/feeds/popular/impl/ui/PopularFeedScreen;", 2)
+        )) {
+            mutableClassDefBy(owner).methods.single {
+                if (kind == 2) it.name == "d5" && it.parameterTypes.firstOrNull() == "Ljax;"
+                else it.name == "invoke" && it.parameterTypes == listOf(OBJ, OBJ)
+            }.apply {
+                val call = implementation!!.instructions.withIndex().single {
+                    val ref = (it.value as? ReferenceInstruction)?.reference as? MethodReference
+                    ref?.definingClass == "Lcom/reddit/feeds/ui/composables/feed/g;" && ref.name == "c" &&
+                        ref.parameterTypes.take(7) == listOf("Lg6j;", "Ltri;", "Lkotlin/jvm/functions/Function1;",
+                            "Landroidx/compose/foundation/lazy/b;", "Ljax;", "Lcom/reddit/feeds/data/FeedType;", "F") &&
+                        ref.parameterTypes[29] == "Li7c;"
+                }
+                check((call.value as RegisterRangeInstruction).startRegister == start)
+                // The community host is a Column, so insert before its full-height list.
+                // v0 and v1 have already been copied to v25 and v36.
+                if (kind == 1) {
+                    addInstructions(call.index, """
+                        move-object/from16 v0, v36
+                        const/4 v1, 0x1
+                        invoke-static {v9, v13, v0, v7, v1}, $BRIDGE->sortBar(${OBJ}F$OBJ${OBJ}I)V
+                    """)
+                    return@apply
+                }
+                // v0 and the list state register are dead after these calls on 2640091.
+                val kindReg = start + 3
+                val modifier = start + 4
+                addInstructions(call.index + 1, """
+                    move-object/from16 v0, v${start+29}
+                    const/4 v$kindReg, $kind
+                    invoke-static {v${start+2}, v${start+6}, v0, v$start, v$kindReg}, $BRIDGE->sortBar(${OBJ}F$OBJ${OBJ}I)V
+                """)
+                addInstructions(call.index, """
+                    invoke-static {v$modifier}, $BRIDGE->feedInset($OBJ)$OBJ
+                    move-result-object v$modifier
+                    check-cast v$modifier, Ljax;
+                """)
+            }
+        }
+
+        // Popular has hard-coded BEST/ALL arguments on this release.
+        mutableClassDefBy("Lcom/reddit/feeds/popular/impl/data/paging/a;").methods.single {
+            it.name == "n" && it.parameterTypes.firstOrNull() == "Lhzi;"
+        }.apply {
+            for ((type, key, hook) in listOf(
+                Triple("Lcom/reddit/type/PostFeedSort;", "BEST", "popularSort"),
+                Triple("Lcom/reddit/type/PostFeedRange;", "ALL", "popularRange")
+            )) {
+                val read = implementation!!.instructions.withIndex().single {
+                    it.value.opcode == Opcode.SGET_OBJECT &&
+                        (it.value as? ReferenceInstruction)?.reference?.toString() == "$type->$key:$type"
+                }
+                val reg = (read.value as OneRegisterInstruction).registerA
+                addInstructions(read.index + 1, """
+                    invoke-static/range {v$reg .. v$reg}, $BRIDGE->$hook($OBJ)$OBJ
+                    move-result-object v$reg
+                    check-cast v$reg, $type
+                """)
+            }
+        }
+
+        // The foreground HomePagingDataSourceV2 reads the sort once to build the
+        // query and again to map its response. Leave background Best jobs alone.
+        val home = mutableClassDefBy("Lcom/reddit/feeds/home/impl/data/paging/c;")
+        home.methods.single { it.name == "h" && it.parameterTypes == listOf("Lhzi;", "Lurc;") }.apply {
+            val reads = implementation!!.instructions.withIndex().filter {
+                it.value.opcode == Opcode.IGET_OBJECT &&
+                    (it.value as? ReferenceInstruction)?.reference?.toString() == "Lbf80;->a:Lvvf0;"
+            }
+            check(reads.size == 2)
+            for ((index, read) in reads.reversed()) {
+                val reg = (read as OneRegisterInstruction).registerA
+                addInstructions(index + 1, """
+                    invoke-static/range {v$reg .. v$reg}, $BRIDGE->homeSort($OBJ)$OBJ
+                    move-result-object v$reg
+                    check-cast v$reg, Lvvf0;
+                """)
+            }
+        }
+        home.methods.single { it.name == "n" && it.parameterTypes.firstOrNull() == "Lhzi;" }.apply {
+            val valid = implementation!!.instructions.withIndex().single {
+                (it.value as? ReferenceInstruction)?.reference?.toString() == "Ln5j;->isValid()Z"
+            }
+            val result = getInstruction<OneRegisterInstruction>(valid.index + 1)
+            check(result.opcode == Opcode.MOVE_RESULT)
+            val reg = result.registerA
+            addInstructions(valid.index + 2, """
+                invoke-static/range {v$reg .. v$reg}, $BRIDGE->useBestPreload(Z)Z
+                move-result v$reg
             """)
         }
 

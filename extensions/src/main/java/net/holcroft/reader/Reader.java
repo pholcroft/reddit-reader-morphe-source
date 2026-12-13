@@ -21,7 +21,7 @@ import java.util.Set;
 import kotlin.jvm.functions.Function1;
 import kotlin.jvm.functions.Function0;
 
-/** Entry points from 2640091. All hooks run on the UI thread. */
+/** Entry points from 2640091. Paging hooks also run on Reddit's worker threads. */
 @SuppressWarnings({"deprecation", "unchecked"})
 public final class Reader {
     static final String TAG = "ReaderViews";
@@ -58,11 +58,12 @@ public final class Reader {
             SwitchPreference item = new SwitchPreference(context);
             item.setPersistent(false);
             item.setTitle(key.equals(FEED) ? "RIF feed" : "RIF comments");
-            item.setSummary(key.equals(FEED) ? "Compact posts with a vote column and thumbnails. Reopen the feed."
+            item.setSummary(key.equals(FEED) ? "Tap a title for comments. Hold for actions. Reopen Home for sort tabs."
                     : "Indented comments with tap-to-show actions. Reopen the thread.");
             item.setChecked(prefs.getBoolean(key, false));
             item.setOnPreferenceChangeListener((p, value) -> {
                 prefs.edit().putBoolean(key, (Boolean) value).apply();
+                if (key.equals(FEED) && Boolean.FALSE.equals(value)) HomeSort.reset();
                 return true;
             });
             owner.getPreferenceScreen().addPreference(item);
@@ -235,6 +236,48 @@ public final class Reader {
         }
     }
 
+    // The home paging coroutine reads the selected sort on its worker thread.
+    public static Object homeSort(Object original) {
+        return HomeSort.selected(original);
+    }
+
+    public static boolean useBestPreload(boolean valid) {
+        return valid && HomeSort.selected(null) == null;
+    }
+
+    public static Object feedInset(Object modifier) {
+        if (!feedEnabled()) return modifier;
+        try {
+            return HomeSort.padding(modifier, HomeSort.HEIGHT);
+        } catch (ReflectiveOperationException e) {
+            report("Feed inset fallback " + e.getClass().getSimpleName());
+            return modifier;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public static void sortBar(Object send, float top, Object composer, Object state, int kind) {
+        if (!feedEnabled() || !(send instanceof Function1)) return;
+        try {
+            Row row = new Row();
+            row.id = "home-sort";
+            row.sortEvents = (Function1<Object,Object>) send;
+            row.feedState = state;
+            row.feedKind = kind;
+            mount(composer, row, HomeSort.modifier(top));
+        } catch (ReflectiveOperationException e) {
+            report("Sort bar fallback " + e.getClass().getSimpleName());
+        }
+    }
+
+    public static Object popularSort(Object original) {
+        return HomeSort.popular(original, false);
+    }
+
+    public static Object popularRange(Object original) {
+        return HomeSort.popular(original, true);
+    }
+
     public static boolean home(Object search, Object modifier, Object composer) {
         if (!feedEnabled() || !(search instanceof Function0)) return false;
         Row row = new Row();
@@ -302,7 +345,7 @@ public final class Reader {
         } catch (java.lang.reflect.InvocationTargetException e) {
             throw new MountFailure(e.getCause());
         }
-        report(row.search != null ? "Mounted home toolbar" : row.header ? "Mounted thread header" :
+        report(row.sortEvents != null ? "Mounted home sorts" : row.search != null ? "Mounted home toolbar" : row.header ? "Mounted thread header" :
                 row.comment ? "Mounted comment" : "Mounted post");
         return true;
     }

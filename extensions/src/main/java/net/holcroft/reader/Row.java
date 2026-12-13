@@ -8,6 +8,9 @@ final class Row {
     boolean comment, header, collapsed, read, edited, canVote;
     int depth;
     Action open, media, up, down, overflow, share, reply, communityClick, search;
+    kotlin.jvm.functions.Function1<Object,Object> sortEvents;
+    Object feedState;
+    int feedKind;
 
     // The mapper cache must not keep a view model or an action callback alive.
     Row copyHeader() {
