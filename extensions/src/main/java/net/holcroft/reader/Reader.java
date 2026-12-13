@@ -58,7 +58,7 @@ public final class Reader {
             SwitchPreference item = new SwitchPreference(context);
             item.setPersistent(false);
             item.setTitle(key.equals(FEED) ? "RIF feed" : "RIF comments");
-            item.setSummary(key.equals(FEED) ? "Tap a title for comments. Hold for actions. Reopen Home for sort tabs."
+            item.setSummary(key.equals(FEED) ? "Tap a title for the post, or the count for comments. Hold a title for actions."
                     : "Indented comments with tap-to-show actions. Reopen the thread.");
             item.setChecked(prefs.getBoolean(key, false));
             item.setOnPreferenceChangeListener((p, value) -> {
@@ -255,8 +255,20 @@ public final class Reader {
         }
     }
 
-    @SuppressWarnings("unchecked")
+    public static float homeInset(float top) {
+        return feedEnabled() ? top + HomeSort.HEIGHT : top;
+    }
+
+    public static void homeBar(Object send, float inset, Object composer, Object state, Object transition) {
+        if (!feedEnabled()) return;
+        sortBar(send, inset - HomeSort.HEIGHT, composer, state, 0, transition);
+    }
+
     public static void sortBar(Object send, float top, Object composer, Object state, int kind) {
+        sortBar(send, top, composer, state, kind, null);
+    }
+
+    private static void sortBar(Object send, float top, Object composer, Object state, int kind, Object transition) {
         if (!feedEnabled() || !(send instanceof Function1)) return;
         try {
             Row row = new Row();
@@ -264,6 +276,8 @@ public final class Reader {
             row.sortEvents = (Function1<Object,Object>) send;
             row.feedState = state;
             row.feedKind = kind;
+            row.transition = transition;
+            if (transition != null) top = Math.max(0, top - HomeSort.TOOLBAR_HEIGHT);
             mount(composer, row, HomeSort.modifier(top));
         } catch (ReflectiveOperationException e) {
             report("Sort bar fallback " + e.getClass().getSimpleName());

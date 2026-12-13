@@ -12,17 +12,17 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import java.util.Locale;
 import kotlin.jvm.functions.Function1;
 import static net.holcroft.reader.Reader.*;
 
 /** Home and Popular use session choices. Communities use Reddit's own sort state. */
 final class HomeSort extends HorizontalScrollView {
     static final int HEIGHT = 42;
+    static final int TOOLBAR_HEIGHT = 56;
     private static final String SORT = "com.reddit.listing.model.sort.";
     private static final String EVENTS = "com.reddit.feeds.ui.events.";
     private static final String[] TABS = {"HOT", "NEW", "TOP", "SAVED", "BEST", "RISING", "CONTROVERSIAL"};
-    private static final String[] TIMES = {"this hour", "today", "this week", "this month", "this year", "all time"};
+    private static final String[] TIMES = {"THIS HOUR", "TODAY", "THIS WEEK", "THIS MONTH", "THIS YEAR", "ALL TIME"};
     private static final String[] RANGES = {"HOUR", "DAY", "WEEK", "MONTH", "YEAR", "ALL"};
     private static final class Choice {
         volatile Object sort;
@@ -122,13 +122,26 @@ final class HomeSort extends HorizontalScrollView {
 
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        redrawLabels();
+    }
+
+    // Compose can first draw the AndroidView while its parent is clipped
+    // during a Back transition. Refresh the text display lists once visible.
+    void redrawLabels() {
+        postOnAnimation(() -> {
+            for (int i = 0; i < tabs.getChildCount(); i++) tabs.getChildAt(i).invalidate();
+        });
+    }
+
     private void update() {
         for (int i=0; i<tabs.getChildCount(); i++) {
             TextView tab = (TextView)tabs.getChildAt(i);
             String name = (String)tab.getTag();
             boolean selected = choice.active.equals(name);
             boolean timed = name.equals("TOP") || name.equals("CONTROVERSIAL");
-            String label = name.toLowerCase(Locale.ROOT);
+            String label = name;
             if (selected && choice.period >= 0) label += " · " + TIMES[choice.period];
             tab.setText(label + (timed ? " ▾" : ""));
             tab.setSelected(selected);
@@ -152,7 +165,7 @@ final class HomeSort extends HorizontalScrollView {
                         .invoke(null, getContext(), screen, null);
             } catch (Exception e) { failed(e); }
         } else if (name.equals("TOP") || name.equals("CONTROVERSIAL")) {
-            new AlertDialog.Builder(getContext()).setTitle(name.toLowerCase(Locale.ROOT))
+            new AlertDialog.Builder(getContext()).setTitle(name)
                     .setSingleChoiceItems(TIMES, name.equals(choice.active) ? choice.period : -1, (dialog, which) -> {
                         dialog.dismiss();
                         apply(name, which);

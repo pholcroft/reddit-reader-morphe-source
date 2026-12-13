@@ -122,6 +122,23 @@ val rifViewsPatch = patch(
                         ref.parameterTypes[29] == "Li7c;"
                 }
                 check((call.value as RegisterRangeInstruction).startRegister == start)
+                if (kind == 0) {
+                    // Home's top argument is scrollable list content padding.
+                    // Keep the original toolbar offset for the overlay and share
+                    // the same NavBarTransitionState as the native list.
+                    val feed = (call.value as ReferenceInstruction).reference as MethodReference
+                    check(feed.parameterTypes[18] == "Lbfy;")
+                    addInstructions(call.index + 1, """
+                        move-object/from16 v0, v35
+                        move-object/from16 v9, v24
+                        invoke-static {v8, v12, v0, v6, v9}, $BRIDGE->homeBar(${OBJ}F$OBJ$OBJ$OBJ)V
+                    """)
+                    addInstructions(call.index, """
+                        invoke-static {v12}, $BRIDGE->homeInset(F)F
+                        move-result v12
+                    """)
+                    return@apply
+                }
                 // The community host is a Column, so insert before its full-height list.
                 // v0 and v1 have already been copied to v25 and v36.
                 if (kind == 1) {

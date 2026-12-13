@@ -16,6 +16,12 @@ class VerifyHomeFeed {
     public static void main(String[] args) throws Exception {
         var apk = DexFileFactory.loadDexContainer(new File(args[0]), null);
         var expected = new HashSet<>(List.of(
+                "Lbfy;->a()F",
+                EVENTS + "OnClickLink;-><init>(Ljava/lang/String;Ljava/lang/String;ZLo030;Z" +
+                        "Lcom/reddit/ads/analytics/ClickLocation;Ln240;Ljava/lang/Integer;I)V",
+                "Lcom/reddit/ads/analytics/ClickLocation;->TITLE:Lcom/reddit/ads/analytics/ClickLocation;",
+                "Lcom/reddit/feeds/impl/ui/events/OnClickOpenComments;-><init>(" +
+                        "Ljava/lang/String;Ljava/lang/String;ZLo030;Ln240;Ljava/lang/Integer;)V",
                 "Lvvf0;-><init>(" + SORT + "SortType;" + SORT + "SortTimeFrame;)V",
                 "Ld6j;->i:Lvvf0;", "Lvvf0;->a:" + SORT + "SortType;", "Lvvf0;->b:" + SORT + "SortTimeFrame;",
                 EVENTS + "sort/OnExternalSortChange;-><init>(Lvvf0;)V",
@@ -33,7 +39,7 @@ class VerifyHomeFeed {
             expected.add(SORT + "SortTimeFrame;->" + name + ":" + SORT + "SortTimeFrame;");
             expected.add("Lcom/reddit/type/PostFeedRange;->" + name + ":Lcom/reddit/type/PostFeedRange;");
         }
-        var hooks = Map.of(HOME + "ui/a;->invoke", List.of("feedInset","sortBar"),
+        var hooks = Map.of(HOME + "ui/a;->invoke", List.of("homeInset","homeBar"),
                 "Lcom/reddit/screens/listing/compose/c;->invoke", List.of("sortBar"),
                 "Lcom/reddit/feeds/popular/impl/ui/PopularFeedScreen;->d5", List.of("feedInset","sortBar"),
                 "Lcom/reddit/feeds/popular/impl/data/paging/a;->n", List.of("popularRange","popularSort"),

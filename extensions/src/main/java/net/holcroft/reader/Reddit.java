@@ -58,6 +58,10 @@ final class Reddit {
         Object identifier = field(bar,"h"), direction = field(bar,"k"), position = field(bar,"B");
         Function1<Object,Object> send = (Function1<Object,Object>)field(context,"a");
         row.open = () -> send.invoke(event(IMPL+"OnClickOpenComments",id,unique,false,identifier,null,position));
+        // Reddit's title action opens the discussion at the post. The count
+        // still uses the dedicated jump-to-comments event above.
+        row.openPost = () -> send.invoke(event(EVENTS+"OnClickLink",id,unique,false,identifier,false,
+                constant("com.reddit.ads.analytics.ClickLocation","TITLE"),null,null,0x340));
         // Same closure as ClassicPostSection.c. Its invoke distinguishes image,
         // video and external links and obtains the app's own transition state.
         if (thumbnail != null && flag(classicSection,"d")) {

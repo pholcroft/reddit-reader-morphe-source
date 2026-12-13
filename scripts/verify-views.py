@@ -24,6 +24,8 @@ def main():
     markers = [b"Lnet/holcroft/reader/" + name + b";"
                for name in (b"Reader", b"ReaderView", b"Reddit", b"Row", b"CommentGuides", b"HomeSort")]
     markers += [b"sortBar", b"homeSort", b"feedInset", b"useBestPreload", b"setOnLongClickListener"]
+    markers += [b"homeInset", b"homeBar", b"moveHomeTabs", b"OnClickLink", b"OnClickOpenComments",
+                b"openPost", b"checkPostLayout", b"REDDIT FRONT PAGE", b"THIS HOUR", b"ALL TIME"]
     markers += [b"popularSort", b"popularRange", b"OnExternalSortChange", b"SavedPagerScreen"]
     markers += [b"RIF feed", b"RIF comments", b"rememberHeader", b"titleIncluded",
                 b"feedEnabled", b"reader_views", b"guidePosition", b"guideInset",

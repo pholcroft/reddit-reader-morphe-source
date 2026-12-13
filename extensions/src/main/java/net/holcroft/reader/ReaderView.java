@@ -33,6 +33,28 @@ final class ReaderView extends LinearLayout {
     private final Paint guidePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int[] guideColors = new int[0];
     private int guideDepth;
+    private Row homeBinding;
+    private HomeSort homeStrip;
+    private boolean homeExpanded;
+    private static java.lang.reflect.Method barFraction;
+
+    // Read Reddit's Compose state inside AndroidView.update. A scroll tick
+    // only moves the existing child, preserving its horizontal scroll position.
+    private void moveHomeTabs(Row row) {
+        float shown = 1f;
+        try {
+            if (barFraction == null) barFraction = row.transition.getClass().getMethod("a");
+            shown = (Float)barFraction.invoke(row.transition);
+        } catch (ReflectiveOperationException e) {
+            Reader.report("Home bar motion fallback");
+        }
+        View tabs = getChildAt(0);
+        tabs.setTranslationY((Math.min(1f, Math.max(0f, shown)) - 1f)
+                * dp(HomeSort.TOOLBAR_HEIGHT + HomeSort.HEIGHT));
+        tabs.setVisibility(shown <= 0f ? INVISIBLE : VISIBLE);
+        if (shown >= 1f && !homeExpanded) homeStrip.redrawLabels();
+        homeExpanded = shown >= 1f;
+    }
 
     ReaderView(Context context) {
         super(context);
@@ -76,14 +98,33 @@ final class ReaderView extends LinearLayout {
     }
 
     void bind(Row row) {
+        if (row == homeBinding) {
+            moveHomeTabs(row);
+            return;
+        }
+        homeBinding = row.transition == null ? null : row;
+        homeStrip = null;
         if (!row.id.equals(currentId) || row.collapsed) expanded = false;
         currentId = row.id;
         guideDepth = row.comment ? CommentGuides.depth(row.depth) : 0;
         removeAllViews();
         if (row.sortEvents != null) {
             HomeSort strip = new HomeSort(getContext(), row, dark);
-            addView(strip, FILL, dp(HomeSort.HEIGHT));
             TextView emptyAction = strip.emptyHomeAction(row.feedState);
+            if (row.transition != null) {
+                homeStrip = strip;
+                setBackgroundColor(Color.TRANSPARENT);
+                LinearLayout panel = group(VERTICAL);
+                panel.setBackgroundColor(dark ? 0xff212121 : 0xffffffff);
+                panel.addView(strip, FILL, dp(HomeSort.HEIGHT));
+                if (emptyAction != null) panel.addView(emptyAction, FILL, dp(48));
+                LayoutParams params = new LayoutParams(FILL, WRAP);
+                params.topMargin = dp(HomeSort.TOOLBAR_HEIGHT);
+                addView(panel, params);
+                moveHomeTabs(row);
+                return;
+            }
+            addView(strip, FILL, dp(HomeSort.HEIGHT));
             if (emptyAction != null) addView(emptyAction, FILL, dp(48));
             // Popular's toolbar offset omits the system status bar on standalone screens.
             if (row.feedKind == 2) strip.post(() -> {
@@ -99,8 +140,9 @@ final class ReaderView extends LinearLayout {
             setBackgroundColor(Color.TRANSPARENT);
             LinearLayout bar = group(HORIZONTAL);
             bar.setGravity(Gravity.CENTER_VERTICAL);
-            TextView title = text("reddit front page",19,primary);
+            TextView title = text("REDDIT FRONT PAGE",19,primary);
             title.setSingleLine(true);
+            title.setAutoSizeTextTypeUniformWithConfiguration(12, 19, 1, TypedValue.COMPLEX_UNIT_SP);
             title.setEllipsize(TextUtils.TruncateAt.END);
             bar.addView(title,new LayoutParams(0,WRAP,1));
             View search = new View(getContext()) {
@@ -124,6 +166,22 @@ final class ReaderView extends LinearLayout {
         View line = new View(getContext());
         line.setBackgroundColor(divider);
         addView(line,FILL,1);
+        if (row.openPost != null && getWidth() > 0) post(this::checkPostLayout);
+    }
+
+    // On Back, Compose can reuse the measured AndroidView while the newly
+    // bound children still have zero bounds. Only repair a missed placement.
+    private void checkPostLayout() {
+        View strip = getChildAt(0);
+        if (!isAttachedToWindow() || getWidth() == 0 || getHeight() == 0 ||
+                strip == null || strip.getWidth() != 0) return;
+        forceLayout();
+        measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        layout(getLeft(), getTop(), getRight(), getBottom());
+        if (getMeasuredHeight() != getHeight()) requestLayout();
+        invalidate();
+        Reader.report("Restored post layout");
     }
 
     private void post(Row r) {
@@ -174,7 +232,7 @@ final class ReaderView extends LinearLayout {
         meta.addView(community);
         info.addView(text(age(r.time) + (r.author.isEmpty() ? "" : " by " + r.author.replaceFirst("^u/","")),12,secondary));
         if (!r.header) {
-            click(info, r.open);
+            click(info, r.openPost);
             info.setOnLongClickListener(view -> {
                 toggle(r);
                 return true;

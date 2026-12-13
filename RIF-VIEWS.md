@@ -1,10 +1,12 @@
 # RIF views preview
 
-The 0.3.0-dev.4 prerelease targets Reddit 2026.40.0 (2640091). See the [setup instructions](README.md#add-to-morphe-manager) for the two independent Morphe switches. Both default to off.
+The 0.3.0-dev.5 prerelease targets Reddit 2026.40.0 (2640091). See the [setup instructions](README.md#add-to-morphe-manager) for the two independent Morphe switches. Both default to off.
 
 ## Feed controls
 
-The title invokes the same discussion callback as the count. Holding the title toggles the inline action row and consumes the gesture. The thumbnail and subreddit retain their own callbacks.
+The title sends Reddit's `OnClickLink` event with `ClickLocation.TITLE` to open the post. The count and inline comments button send `OnClickOpenComments` to jump to the replies. Holding the title toggles the inline action row and consumes the gesture. The thumbnail and subreddit retain their own callbacks.
+
+Home reserves 42 dp for the tabs in the list's scrollable top padding. The view reads Reddit's own header transition fraction during AndroidView updates. Scrolling moves the panel without rebuilding the tabs for each animation frame. Community and Popular retain their own toolbar layouts.
 
 [HomeSort.java](extensions/src/main/java/net/holcroft/reader/HomeSort.java) builds the scrolling tabs. The six Top and Controversial periods follow RiF's `thread_sort_top_subtypes`. Reddit performs the sorting and pagination.
 
@@ -41,6 +43,21 @@ Reddit still handles rich comments. While RIF comments is on, the patch adjusts 
 - The feed hooks run at the start of FeedPostSection and PostPreviewSection. The thread mapper associates title and metadata before Reddit splits them into separate elements. The custom header suppresses the duplicate title only when bound. The user comment lambda supplies comment state and its event sink.
 - [Reader.java](extensions/src/main/java/net/holcroft/reader/Reader.java) connects Compose to Android views. [Reddit.java](extensions/src/main/java/net/holcroft/reader/Reddit.java) adapts host state and callbacks to [Row.java](extensions/src/main/java/net/holcroft/reader/Row.java). [ReaderView.java](extensions/src/main/java/net/holcroft/reader/ReaderView.java) builds the rows and action strips. Reddit owns the list, pagination, Glide image loading, viewer, navigation, event handling and reply editor.
 - The class names, fields and Compose signatures are build-specific. Recheck the adapters and method fingerprints before adding another Reddit version. The earlier Reader patch retains its own compatibility list.
+
+## Feed regression checks for dev.5 on 13 December 2026
+
+Reproduced on dev.4 in an Android 15 guest emulator (1080 × 2400, 420 dpi). A swipe hid the Home toolbar but left the tabs over the list. Tapping a title opened the thread at its comments. The emulator reported cold-start timeouts while setting up the dev.4 baseline.
+
+Rebuilt a fresh 2640091 split bundle with the dev.4 commands below using `reddit-reader-0.3.0-dev.5.mpp`, `feed/scroll3.apk` and `feed/scroll3.json`. Desktop applied 93 patches. Both patch loaders, the new feed bindings, comment ad and guide hooks, APK v2 signature and alignment passed.
+
+| Local test file | SHA-256 |
+| --- | --- |
+| reddit-reader-0.3.0-dev.5.mpp | `97BF76DEDD8EDBD259EDD2C6BD9DE901F35F9A49111A2A457E77E196136343B3` |
+| feed/scroll3.apk | `13101C9F994AFA23E81CF714824A9C5FADA85D5BA63807B9AAB849195F012B66` |
+
+On the same emulator, scrolled Home in both directions and checked that the tabs hid with the toolbar, the list used the space and the labels returned. On the same image post, tapping the title showed the post first, tapping the count jumped down to replies and holding the title opened inline actions. These checks used a guest session.
+
+An intermediate build sometimes left a blank row after returning to Home. Added a layout check for a bound post whose child still has zero width. The final build passed the Home return test with another post from that community and the original post from the community list. The original Home ranking had changed, so the exact case remains unconfirmed.
 
 ## Feed verification for dev.4 on 13 December 2026
 
