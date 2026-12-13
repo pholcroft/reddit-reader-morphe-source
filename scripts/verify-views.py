@@ -22,9 +22,10 @@ def main():
     require("RIF views" in result["appliedPatches"], "RIF views was not selected")
     patch = "net.holcroft.morphe.reddit.reader.RifViewsPatchKt"
     markers = [b"Lnet/holcroft/reader/" + name + b";"
-               for name in (b"Reader", b"ReaderView", b"Reddit", b"Row")]
+               for name in (b"Reader", b"ReaderView", b"Reddit", b"Row", b"CommentGuides")]
     markers += [b"RIF feed", b"RIF comments", b"rememberHeader", b"titleIncluded",
-                b"feedEnabled", b"reader_views"]
+                b"feedEnabled", b"reader_views", b"guidePosition", b"guideInset",
+                b"guideDepth", b"guideBase", b"guideColor", b"guideAlpha", b"commentMargin"]
     with ZipFile(args.bundle) as bundle:
         index = bundle.read("META-INF/morphe/patch-classes").decode().splitlines()
         require(index.count(patch) == 1, "Missing or duplicate entry point")
@@ -33,6 +34,7 @@ def main():
         require(("L" + path + ";").encode() in bundle.read("classes.dex"), "Manager patch missing")
         extension = bundle.read("extensions/reader.mpe")
         require(all(marker in extension for marker in markers), "Incomplete renderer")
+    require("Colorize comment indent lines" in result["appliedPatches"], "Palette dependency missing")
     with ZipFile(result["outputPath"]) as apk:
         missing = set(markers)
         for name in apk.namelist():

@@ -13,7 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "2.6.0-dev.11"
 BASE_HASH = "266da7ffda715122d6a57c21e473914dc403b026bf1cc6850b02082a12212302"
-READER_VERSION = "0.3.0-dev.1"
+READER_VERSION = "0.3.0-dev.2"
 PATCH_SOURCE = ROOT / "patches/src/main/kotlin/net/holcroft/morphe/reddit/reader"
 PATCH_INDEX = "META-INF/morphe/patch-classes"
 MANIFEST = "META-INF/MANIFEST.MF"

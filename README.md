@@ -1,6 +1,6 @@
 # Reddit Reader for Morphe
 
-**0.3.0-dev.1** adds **RIF views** for the official Reddit Android app **2026.40.0 (2640091)**. The patch draws compact post rows and nested text comments using Reddit's data, navigation and media viewer. Both views start off.
+**0.3.0-dev.2** updates **RIF views** for the official Reddit Android app **2026.40.0 (2640091)**. The patch draws compact post rows and nested text comments using Reddit's data, navigation and media viewer. Both views start off.
 
 The bundle also includes the earlier **Reddit Reader** defaults and the official Reddit patches from **Morphe Patches 2.6.0-dev.11**. The earlier Reader patch supports **2026.40.0** and **2026.49.0**. The new views are available only on **2026.40.0**.
 
@@ -12,7 +12,7 @@ Tap [Add Reddit Reader to Morphe](https://morphe.software/add-source?github=phol
 https://github.com/pholcroft/reddit-reader-morphe-source
 ```
 
-1. Enable **Pre-release patches** on the source card and refresh it. Check that **0.3.0-dev.1** appears. You can also [download the .mpp](https://github.com/pholcroft/reddit-reader-morphe-source/releases/download/v0.3.0-dev.1/reddit-reader-0.3.0-dev.1.mpp) and import it through **Sources → + → Local**.
+1. Enable **Pre-release patches** on the source card and refresh it. Check that **0.3.0-dev.2** appears. You can also [download the .mpp](https://github.com/pholcroft/reddit-reader-morphe-source/releases/download/v0.3.0-dev.2/reddit-reader-0.3.0-dev.2.mpp) and import it through **Sources → + → Local**.
 2. In **Apps**, long-press **Reddit**, open **Patch sources**, and select only **Reddit Reader for Morphe** for this app. The bundle includes the official Reddit patches and their dependencies.
 3. Patch a fresh **Reddit 2026.40.0 (2640091)** split bundle with **RIF views** selected. Use your existing Morphe signing key for an in-place update. The separate **Reddit Reader** patch applies its own Compact defaults.
 
@@ -24,6 +24,8 @@ Open **Settings → Morphe**. Both switches start off.
 
 - **RIF feed** requests Reddit's thumbnail layout and draws compact post rows. Tap the title to show actions, the count for comments, or a thumbnail for Reddit's viewer.
 - **RIF comments** draws a compact thread header and nested text comments. Tap a body for actions. Tap a header to collapse or expand its branch.
+
+With **RIF comments** enabled, plain replies, linked comments and “more replies” use the same 10 dp spacing. The lines are grey by default. To colour them by depth, turn on **Settings → Morphe → Comments → Colorize comment indent lines** and choose a palette under **Line colors**. This also applies to compact replies. The separate Reddit Reader patch now leaves colour off by default on both supported versions. Existing saved choices take precedence.
 
 Reopen the screen after changing a switch. Restart Reddit if the current list is cached. Switching off restores the renderer selected by Reddit and any other patches you chose.
 

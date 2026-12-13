@@ -27,6 +27,7 @@ public final class Reader {
     static final String TAG = "ReaderViews";
     private static final String FEED = "feed", COMMENTS = "comments";
     private static volatile SharedPreferences prefs;
+    private static volatile Context application;
     private static final Set<String> reported = new HashSet<>();
     private static final Map<String,Field> fields = new HashMap<>();
     private static final Map<String,Constructor<?>> constructors = new HashMap<>();
@@ -36,6 +37,7 @@ public final class Reader {
     }
 
     private static SharedPreferences settings(Context context) {
+        application = context.getApplicationContext();
         return context.getSharedPreferences("reader_views", Context.MODE_PRIVATE);
     }
 
@@ -113,6 +115,46 @@ public final class Reader {
     public static boolean feedEnabled() {
         try { return enabled(FEED); }
         catch (Exception e) { return false; }
+    }
+
+    private static boolean commentsEnabled() {
+        try { return enabled(COMMENTS); }
+        catch (Exception e) { return false; }
+    }
+
+    // RifViewsPatch connects this to Morphe's existing colour setting and palette.
+    public static long guideColor(int level, long original) {
+        return original;
+    }
+
+    public static long guideBase(long original) {
+        if (!commentsEnabled() || application == null) return original;
+        int mode = application.getResources().getConfiguration().uiMode;
+        return (long) CommentGuides.grey((mode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES) << 32;
+    }
+
+    public static float guideAlpha(float original) {
+        return commentsEnabled() ? 1f : original;
+    }
+
+    public static int guideDepth(int depth) {
+        return commentsEnabled() ? CommentGuides.depth(depth) : depth;
+    }
+
+    // The native 2640091 modifiers compute 17dp * level before conversion to pixels.
+    public static float guidePosition(float original) {
+        if (!commentsEnabled() || original <= 0) return original;
+        return CommentGuides.center(CommentGuides.depth((int) original / 17));
+    }
+
+    public static float guideInset(float original) {
+        if (!commentsEnabled()) return original;
+        return CommentGuides.depth((int) original / 17) * CommentGuides.STEP;
+    }
+
+    public static float commentMargin(float original) {
+        return commentsEnabled() ? CommentGuides.START : original;
     }
 
     public static boolean feed(Object section, Object context, Object composer) {

@@ -6,13 +6,17 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.morphe.patches.reddit.layout.commentlines.colorizeCommentIndentLinesPatch
 import app.morphe.patches.reddit.misc.settings.settingsPatch
 import app.morphe.patches.reddit.shared.Constants.COMPATIBILITY_REDDIT
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val BRIDGE = "Lnet/holcroft/reader/Reader;"
+private const val PALETTE = "Lapp/morphe/extension/reddit/patches/ColorizeCommentIndentLinesPatch;"
 private const val OBJ = "Ljava/lang/Object;"
 
 @Suppress("unused")
@@ -24,7 +28,7 @@ val rifViewsPatch = patch(
     compatibleWith(COMPATIBILITY_REDDIT.excluding(
         *COMPATIBILITY_REDDIT.targets.mapNotNull { it.version }.filter { it != "2026.40.0" }.toTypedArray()
     ))
-    dependsOn(settingsPatch)
+    dependsOn(settingsPatch, colorizeCommentIndentLinesPatch)
     extendWith("extensions/reader.mpe")
 
     execute {
@@ -141,6 +145,99 @@ val rifViewsPatch = patch(
                 if-eqz t0, :stock
                 return-void
             """, ExternalLabel("stock", getInstruction(0)))
+        }
+
+        // Both Android Views and Compose use the same one-based Morphe palette.
+        // The extension's unpatched bridge simply returns its second argument.
+        mutableClassDefBy(BRIDGE).methods.single {
+            it.name == "guideColor" && it.parameterTypes == listOf("I", "J") && it.returnType == "J"
+        }.apply {
+            check(getInstruction(0).opcode == Opcode.RETURN_WIDE)
+            addInstructions(0, """
+                invoke-static/range {p0 .. p2}, $PALETTE->getLineColor(IJ)J
+                move-result-wide p1
+            """)
+        }
+
+        // Native rich comments, placeholders and "more replies" share this draw modifier.
+        // Change the base colour before Morphe applies the user's optional palette.
+        mutableClassDefBy("Ldba;").methods.single {
+            it.name == "a" && it.parameterTypes == listOf("I", "I", "I", "Li7c;", "Ljax;")
+        }.apply {
+            val color = implementation!!.instructions.withIndex().single {
+                (it.value as? ReferenceInstruction)?.reference?.toString() == "Lc89;->o()J"
+            }
+            val result = getInstruction<OneRegisterInstruction>(color.index + 1)
+            check(result.opcode == Opcode.MOVE_RESULT_WIDE)
+            val reg = result.registerA
+            addInstructions(color.index + 2, """
+                invoke-static/range {v$reg .. v${reg + 1}}, $BRIDGE->guideBase(J)J
+                move-result-wide v$reg
+            """)
+            addInstructions(0, """
+                invoke-static/range {p0 .. p0}, $BRIDGE->guideDepth(I)I
+                move-result p0
+            """)
+        }
+
+        // 2640091 uses separate depth * 17dp expressions for the vertical rules,
+        // highlighted branch and content inset. Preserve native RTL mirroring.
+        for (type in listOf("Lcba;", "Lbba;", "Lek6;")) {
+            val draw = type != "Lek6;"
+            mutableClassDefBy(type).methods.single {
+                if (draw) it.name == "invoke" && it.parameterTypes == listOf(OBJ)
+                else it.name == "z" && it.parameterTypes == listOf("Ljax;", "I")
+            }.apply {
+                if (type == "Lcba;") {
+                    val alpha = implementation!!.instructions.withIndex().single {
+                        (it.value as? ReferenceInstruction)?.reference?.toString() ==
+                            "$PALETTE->getLineAlpha(F)F"
+                    }
+                    val reg = alpha.value.registersUsed.first()
+                    addInstructions(alpha.index, """
+                        invoke-static/range {v$reg .. v$reg}, $BRIDGE->guideAlpha(F)F
+                        move-result v$reg
+                    """)
+                }
+                val step = implementation!!.instructions.withIndex().single {
+                    it.value.opcode == Opcode.MUL_INT_LIT8 &&
+                        (it.value as NarrowLiteralInstruction).narrowLiteral == 17
+                }
+                val conversion = getInstruction<OneRegisterInstruction>(step.index + 1)
+                check(conversion.opcode == Opcode.INT_TO_FLOAT)
+                val reg = conversion.registerA
+                val hook = if (draw) "guidePosition" else "guideInset"
+                addInstructions(step.index + 2, """
+                    invoke-static/range {v$reg .. v$reg}, $BRIDGE->$hook(F)F
+                    move-result v$reg
+                """)
+            }
+        }
+
+        // Native headers and rich bodies each add 16dp inside the depth inset.
+        // Leave the independent footer action padding and all link handlers intact.
+        for (header in listOf(true, false)) {
+            val type = if (header) "Lfjm0;" else "Lcom/reddit/comments/elements/usercomment/composables/b;"
+            mutableClassDefBy(type).methods.single {
+                if (header) it.name == "e" && it.parameterTypes.getOrNull(1) == "Ljw9;"
+                else it.name == "invoke" && it.parameterTypes == listOf(OBJ, OBJ)
+            }.apply {
+                val padding = implementation!!.instructions.withIndex().first {
+                    val ref = (it.value as? ReferenceInstruction)?.reference?.toString()
+                    ref == if (header) "Lkwn;->Y(Ljax;FFFF)Ljax;" else "Lkwn;->Z(Ljax;FFFFI)Ljax;"
+                }
+                val reg = padding.value.registersUsed[1]
+                val margin = implementation!!.instructions.withIndex().single {
+                    it.index in (padding.index - 12) until padding.index &&
+                        it.value.opcode == Opcode.CONST_HIGH16 &&
+                        (it.value as NarrowLiteralInstruction).narrowLiteral == 16f.toRawBits() &&
+                        (it.value as OneRegisterInstruction).registerA == reg
+                }
+                addInstructions(margin.index + 1, """
+                    invoke-static/range {v$reg .. v$reg}, $BRIDGE->commentMargin(F)F
+                    move-result v$reg
+                """)
+            }
         }
 
         // The user-comment content lambda captures UserCommentViewState and the

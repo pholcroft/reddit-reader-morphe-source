@@ -34,7 +34,6 @@ private const val BOOLEAN = "Ljava/lang/Boolean;"
 private val readerVersions = setOf("2026.40.0", "2026.49.0")
 
 private val readerDefaults = setOf(
-    "morphe_colorize_comment_indent_lines",
     "morphe_disable_modern_home",
     "morphe_disable_post_detail_swipe",
     "morphe_full_screen_reply",

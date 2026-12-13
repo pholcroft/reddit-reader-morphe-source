@@ -30,6 +30,9 @@ final class ReaderView extends LinearLayout {
     private final float density;
     private String currentId;
     private boolean expanded;
+    private final Paint guidePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int[] guideColors = new int[0];
+    private int guideDepth;
 
     ReaderView(Context context) {
         super(context);
@@ -75,6 +78,7 @@ final class ReaderView extends LinearLayout {
     void bind(Row row) {
         if (!row.id.equals(currentId) || row.collapsed) expanded = false;
         currentId = row.id;
+        guideDepth = row.comment ? CommentGuides.depth(row.depth) : 0;
         removeAllViews();
         if (row.search != null) {
             setBackgroundColor(Color.TRANSPARENT);
@@ -193,19 +197,29 @@ final class ReaderView extends LinearLayout {
         bind(r);
     }
 
+    @Override protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        // Draw through the separator. Rounding each child margin independently
+        // would accumulate a visible offset next to Compose rows at fractional densities.
+        for (int i = 0; i < guideDepth; i++) {
+            float x = density * CommentGuides.center(i + 1);
+            if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) x = getWidth() - x;
+            guidePaint.setColor(guideColors[i]);
+            canvas.drawLine(x, 0, x, getHeight(), guidePaint);
+        }
+    }
+
     private void comment(Row r) {
-        LinearLayout strip = group(HORIZONTAL);
-        addView(strip,FILL,WRAP);
-        for (int i=0; i<Math.min(14,r.depth); i++) {
-            View indent = new View(getContext());
-            indent.setBackgroundColor(divider);
-            LayoutParams pos = new LayoutParams(dp(1),FILL);
-            pos.setMargins(dp(5),0,dp(4),0);
-            strip.addView(indent,pos);
+        guidePaint.setStrokeWidth(density * CommentGuides.WIDTH);
+        if (guideColors.length < guideDepth) guideColors = new int[guideDepth];
+        long base = (long) CommentGuides.grey(dark) << 32;
+        for (int i = 0; i < guideDepth; i++) {
+            guideColors[i] = (int) (Reader.guideColor(i + 1, base) >>> 32);
         }
         LinearLayout content = group(VERTICAL);
-        strip.addView(content,new LayoutParams(0,WRAP,1));
-        content.setPadding(dp(5),dp(expanded ? 0 : 8),dp(5),dp(4));
+        addView(content,FILL,WRAP);
+        content.setPaddingRelative(dp(guideDepth * CommentGuides.STEP) + dp(CommentGuides.START),
+                dp(expanded ? 0 : 8),dp(5),dp(4));
         if (expanded) {
             LinearLayout nav = group(HORIZONTAL);
             content.addView(nav,FILL,dp(36));
