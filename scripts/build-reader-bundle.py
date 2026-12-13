@@ -13,7 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "2.6.0-dev.11"
 BASE_HASH = "266da7ffda715122d6a57c21e473914dc403b026bf1cc6850b02082a12212302"
-READER_VERSION = "0.2.0"
+READER_VERSION = "0.3.0-dev.1"
 PATCH_SOURCE = ROOT / "patches/src/main/kotlin/net/holcroft/morphe/reddit/reader"
 PATCH_INDEX = "META-INF/morphe/patch-classes"
 MANIFEST = "META-INF/MANIFEST.MF"
@@ -49,6 +49,21 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="reddit-reader-") as temp, zipfile.ZipFile(args.base) as upstream:
         work = Path(temp)
+        # Only the renderer belongs in the target app. Keep the patcher's
+        # classes and the host's Kotlin runtime out of the extension DEX.
+        javac = args.java_home / "bin" / f"javac{executable}"
+        views = work / "views"
+        stdlib, = args.compiler_lib.glob("kotlin-stdlib-[0-9]*.jar")
+        run(javac, "--release", "8", "-encoding", "UTF-8", "-classpath",
+            os.pathsep.join(map(str, (android, stdlib))), "-d", views,
+            *sorted((ROOT / "extensions/src/main/java").rglob("*.java")))
+        view_jar = work / "views.jar"
+        with zipfile.ZipFile(view_jar, "w") as jar:
+            for path in sorted(views.rglob("*.class")):
+                jar.write(path, path.relative_to(views).as_posix())
+        view_dex = work / "views.zip"
+        run(java, "-cp", d8, "com.android.tools.r8.D8", "--min-api", "26",
+            "--lib", android, "--classpath", stdlib, "--output", view_dex, view_jar)
         # Give both JVM and DEX loaders the custom entry points and their upstream dependencies.
         compile_base = work / "upstream.jar"
         compile_base.write_bytes(base_bytes)
@@ -99,6 +114,7 @@ def main():
             class_version,
             *reddit_definitions,
             "net.holcroft.morphe.reddit.reader.RedditReaderPatchKt",
+            "net.holcroft.morphe.reddit.reader.RifViewsPatchKt",
             "",
         )).encode()
         replacements = {MANIFEST: manifest.encode(), PATCH_INDEX: index, "classes.dex": dex}
@@ -107,6 +123,8 @@ def main():
 
         bundle_path = work / "reader.mpp"
         with zipfile.ZipFile(bundle_path, "w", zipfile.ZIP_DEFLATED) as bundle:
+            with zipfile.ZipFile(view_dex) as extension:
+                bundle.writestr("extensions/reader.mpe", extension.read("classes.dex"))
             for entry in upstream.infolist():
                 bundle.writestr(entry, replacements.get(entry.filename, upstream.read(entry)))
             for entry, path in patch_files.items():

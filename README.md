@@ -1,6 +1,8 @@
 # Reddit Reader for Morphe
 
-Reddit Reader gives the official Reddit Android app a Compact feed and simpler comment threads. The source includes the official Reddit patches from **Morphe Patches 2.6.0-dev.11** plus the **Reddit Reader** patch. Reader supports Reddit **2026.40.0** and **2026.49.0** (`com.reddit.frontpage`).
+**0.3.0-dev.1** adds **RIF views** for the official Reddit Android app **2026.40.0 (2640091)**. The patch draws compact post rows and nested text comments using Reddit's data, navigation and media viewer. Both views start off.
+
+The bundle also includes the earlier **Reddit Reader** defaults and the official Reddit patches from **Morphe Patches 2.6.0-dev.11**. The earlier Reader patch supports **2026.40.0** and **2026.49.0**. The new views are available only on **2026.40.0**.
 
 ## Add to Morphe Manager
 
@@ -10,9 +12,24 @@ Tap [Add Reddit Reader to Morphe](https://morphe.software/add-source?github=phol
 https://github.com/pholcroft/reddit-reader-morphe-source
 ```
 
-Use the refresh button on the source card to load **0.2.0**. In **Apps**, long-press **Reddit**, open **Patch sources**, and select only **Reddit Reader for Morphe** for this app. Reader and the official patches then share one set of dependencies. Patch a fresh original Reddit **2026.40.0** split bundle for the recommended target.
+1. Enable **Pre-release patches** on the source card and refresh it. Check that **0.3.0-dev.1** appears. You can also [download the .mpp](https://github.com/pholcroft/reddit-reader-morphe-source/releases/download/v0.3.0-dev.1/reddit-reader-0.3.0-dev.1.mpp) and import it through **Sources → + → Local**.
+2. In **Apps**, long-press **Reddit**, open **Patch sources**, and select only **Reddit Reader for Morphe** for this app. The bundle includes the official Reddit patches and their dependencies.
+3. Patch a fresh **Reddit 2026.40.0 (2640091)** split bundle with **RIF views** selected. Use your existing Morphe signing key for an in-place update. The separate **Reddit Reader** patch applies its own Compact defaults.
 
-To use Reddit **2026.49.0**, enable **Pre-release patches** and **Experimental app versions** on the Reader source card. You can also [download the `.mpp`](https://github.com/pholcroft/reddit-reader-morphe-source/releases/download/v0.2.0/reddit-reader-0.2.0.mpp) and import it from **Sources → + → Local**. [Morphe source documentation](https://github.com/MorpheApp/morphe-manager/blob/main/docs/patch-sources.md)
+For the earlier Reader defaults on **2026.49.0**, also enable **Experimental app versions**. See [Morphe source documentation](https://github.com/MorpheApp/morphe-manager/blob/main/docs/patch-sources.md).
+
+## Enable the new views
+
+Open **Settings → Morphe**. Both switches start off.
+
+- **RIF feed** requests Reddit's thumbnail layout and draws compact post rows. Tap the title to show actions, the count for comments, or a thumbnail for Reddit's viewer.
+- **RIF comments** draws a compact thread header and nested text comments. Tap a body for actions. Tap a header to collapse or expand its branch.
+
+Reopen the screen after changing a switch. Restart Reddit if the current list is cached. Switching off restores the renderer selected by Reddit and any other patches you chose.
+
+This preview uses equivalent Android layouts based on RiF 5.6.22's list mode and Large text sizes. It uses the host's Compose AndroidView interop, list state, event callbacks and Glide image loader. It does not include the original RiF APK or a second Reddit client. It targets the 2640091 class layout only. No new views are enabled for 2026.49.0.
+
+Reddit still draws the navigation controls, inline post media, rich or restricted content, loading rows and reply editor. Compact feed items may omit the author or link domain. The expanded actions are a subset of RiF's. The preview follows Android's light or dark configuration and uses English labels. See [verification notes](RIF-VIEWS.md).
 
 ## Build
 
